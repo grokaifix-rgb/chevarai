@@ -166,3 +166,74 @@ details.mato[open] summary::after { content: "－"; }
 details.mato > div { padding: 0 16px 16px; font-size: 14px; }
 .kod { font: 700 18px ui-monospace, Menlo, monospace; letter-spacing: .06em; }
 hr { border: 0; border-top: 1px solid var(--chiziq); margin: 10px 0; }
+
+/* ===== AI yordamchi: robot va chat ===== */
+.ai-bosh { background: linear-gradient(160deg, var(--qizil), var(--tqizil)); color: var(--oq); padding: 10px 16px 14px;
+  display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; }
+.ai-bosh h1 { font: 700 26px/1.05 var(--serif); }
+.ai-bosh p { color: #F5DFC4; font-size: 13px; margin: 4px 0 10px; }
+.robot-sahna { height: 190px; position: relative; display: grid; place-items: center; cursor: grab; }
+.robot-sahna canvas { width: 100% !important; height: 100% !important; }
+.robot-svg { width: 100%; height: 100%; max-height: 190px; overflow: visible; }
+.robot-svg .tana-g { animation: suzish 3.2s ease-in-out infinite; transform-origin: 60px 140px; }
+.robot-svg .kozlar { animation: pirpir 3.6s infinite; transform-origin: 60px 60px; }
+.robot-svg .nuqtalar { opacity: 0; }
+.robot-svg .qol-o { transform-origin: 90px 100px; }
+[data-holat="salom"] .robot-svg .qol-o { animation: silkit .5s ease-in-out 5 alternate; }
+[data-holat="gapir"] .robot-svg .og { animation: gapir .22s ease-in-out infinite alternate; transform-origin: 60px 72px; }
+[data-holat="oyla"] .robot-svg .nuqtalar { opacity: 1; animation: suzish 1s ease-in-out infinite; }
+[data-holat="oyla"] .robot-svg .bosh-g { transform: rotate(-6deg); transform-origin: 60px 90px; transition: transform .4s; }
+@keyframes suzish { 50% { transform: translateY(-5px); } }
+@keyframes pirpir { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes silkit { from { transform: rotate(0); } to { transform: rotate(-150deg); } }
+@keyframes gapir { from { transform: scaleY(.5); } to { transform: scaleY(1.6); } }
+.robot-kichik { position: absolute; right: 8px; top: 8px; width: 74px; height: 92px; pointer-events: none; }
+.ai-karta h2, .ai-karta p { position: relative; max-width: calc(100% - 70px); }
+.ai-tez { position: fixed; right: 14px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 30; width: 62px; height: 62px;
+  border-radius: 50%; border: 3px solid var(--tilla); background: linear-gradient(150deg, var(--qizil), var(--tqizil));
+  box-shadow: 0 8px 22px rgba(126, 11, 21, .4); padding: 4px; cursor: pointer; display: grid; place-items: center; }
+.ai-tez[hidden] { display: none; }
+.ai-tez .robot-svg { max-height: 54px; }
+.chat { padding-bottom: 150px; gap: 10px; }
+.xabar { max-width: 86%; padding: 10px 13px; border-radius: 18px; box-shadow: var(--soya); background: var(--karta); word-wrap: break-word; }
+.xabar.ai { justify-self: start; border-bottom-left-radius: 6px; }
+.xabar.men { justify-self: end; background: var(--qizil); color: var(--oq); border-bottom-right-radius: 6px; }
+.xabar.xato { border: 1px solid rgba(179, 18, 30, .35); }
+.xabar img { border-radius: 12px; max-height: 220px; object-fit: cover; margin-bottom: 6px; }
+.xabar .tavsif { margin-top: 10px; padding: 10px; border-radius: 12px; background: rgba(27, 138, 143, .09); border-left: 3px solid var(--firuza); }
+.xabar .tavsif p { margin: 4px 0 8px; }
+.xabar.kutish span { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--firuza); margin-right: 3px;
+  animation: suzish .9s ease-in-out infinite; }
+.xabar.kutish span:nth-child(2) { animation-delay: .15s; } .xabar.kutish span:nth-child(3) { animation-delay: .3s; }
+.misollar { position: fixed; left: 0; right: 0; bottom: calc(136px + env(safe-area-inset-bottom)); padding: 0 12px; z-index: 19;
+  overflow-x: auto; flex-wrap: nowrap !important; }
+.misollar .chip { white-space: nowrap; background: var(--karta); box-shadow: var(--soya); }
+.yozish { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 20; display: flex; gap: 8px;
+  align-items: flex-end; padding: 8px 10px; background: var(--karta); border-top: 1px solid var(--chiziq); }
+.yozish > button { border: 0; background: var(--fon); border-radius: 50%; width: 42px; height: 42px; font-size: 19px; cursor: pointer; flex: none; }
+.yozish .yubor { background: var(--qizil); color: #fff; }
+.yozish .kirit { flex: 1; min-width: 0; }
+.yozish textarea { width: 100%; resize: none; border: 1px solid var(--chiziq); border-radius: 18px; padding: 10px 12px; min-height: 42px; background: var(--fon); }
+.rasm-chip { position: relative; display: inline-block; margin-bottom: 6px; }
+.rasm-chip img { height: 56px; border-radius: 10px; }
+.rasm-chip button { position: absolute; top: -6px; right: -6px; border: 0; border-radius: 50%; width: 22px; height: 22px; background: var(--qizil); color: #fff; }
+
+/* ===== O'lchov qo'llanmasi ===== */
+.karta.olchov { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; align-items: start; }
+.olchov-rasm { background: #FFF8EC; border-radius: 14px; padding: 4px; }
+.olchov-svg { width: 100%; height: auto; }
+.olchov-svg .izoh { font: 600 13px var(--sans); fill: #8B7865; }
+.karta.olchov p { font-size: 13px; margin-bottom: 8px; }
+.eslatma { background: rgba(27, 138, 143, .1); color: var(--firuza); font-weight: 600; }
+
+/* ===== Matolar, akademiya, ustalar ===== */
+details.mato summary { display: flex; gap: 12px; align-items: center; }
+details.mato summary small { display: block; color: var(--xira); font-weight: 400; font-size: 12px; }
+.mato-r { width: 54px; height: 54px; border-radius: 12px; background-size: cover; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+.mato-katta { border-radius: 14px; margin: 4px 0; width: 100%; aspect-ratio: 16 / 10.5; object-fit: cover; }
+.ak-yon { cursor: pointer; } .ak-yon p { margin-top: 4px; } .ak-yon.yashirin { opacity: .55; }
+.dars { padding: 8px 0; border-bottom: 1px dashed var(--chiziq); }
+.usta-k { cursor: pointer; }
+.portf.katta img { width: 120px; height: 120px; }
+.ai-karta .tugma.oq, .ai-bosh .tugma.oq { background: rgba(255, 255, 255, .14); color: #fff; border: 1px solid rgba(255, 255, 255, .45); }
+.misollar[hidden] { display: none !important; }

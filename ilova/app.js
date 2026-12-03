@@ -167,8 +167,8 @@ function rasmTanla() {
 }
 
 /* ---------------- navigatsiya ---------------- */
-const TABLAR = [["bosh", "🏠", "Bosh"], ["dizaynlar", "👗", "Dizaynlar"], ["dokon", "🛍", "Do'kon"],
-  ["buyurtmalar", "📦", "Buyurtmalar"], ["men", "👤", "Men"]];
+const TABLAR = [["bosh", "🏠", "Bosh"], ["ai", "🤖", "AI yordamchi"], ["dizaynlar", "👗", "Dizaynlar"],
+  ["buyurtmalar", "📦", "Buyurtmalar"], ["men", "👤", "Profil"]];
 
 function nav() {
   const n = $("#nav");
@@ -218,9 +218,10 @@ SAHIFALAR.bosh = async (el) => {
   <header class="bosh"><h1>Chevar AI</h1><p>${e(t("Assalomu alaykum"))}${m.ism ? ", " + e(m.ism) : ""}!</p></header>
   <div class="tasma"></div>
   <main>
-    <div class="ai-karta" id="aiK"><h2>🤖 ${e(t("AI bilan buyurtma"))}</h2>
-      <p>${e(t("Xohishingizni yozing — AI aniq buyurtma kartasini tuzadi, hunarmandlar narx taklif qiladi."))}</p>
-      <button class="tugma tilla" style="width:auto">${e(t("Boshlash"))} →</button><div class="tasma"></div></div>
+    <div class="ai-karta" id="aiK"><div class="robot-kichik" id="aiRobot"></div><h2>🤖 ${e(t("AI yordamchi"))}</h2>
+      <p>${e(t("Fason, rang, mato va o'lcham bo'yicha maslahat oling yoki kiyim rasmini yuboring."))}</p>
+      <div class="qator wrap"><button class="tugma tilla" style="width:auto">${e(t("Savol berish"))} →</button>
+      <button class="tugma oq" id="buyB" style="width:auto">✂️ ${e(t("Buyurtma berish"))}</button></div><div class="tasma"></div></div>
     <input id="qid" placeholder="🔍 ${e(t("Qidirish: dizayn, mato, mahsulot, usta..."))}">
     <div class="tez">
       <button data-o="dizaynlar"><span>👗</span>${e(t("Dizaynlar"))}</button>
@@ -234,6 +235,8 @@ SAHIFALAR.bosh = async (el) => {
     <div class="siljish" id="yangiDz"><div class="xira">…</div></div>
   </main>`;
   $("#aiK").onclick = () => { titra(); och("ai", null, true); };
+  $("#buyB").onclick = ev => { ev.stopPropagation(); titra(); och("buyurtma", null, true); };
+  if (window.robotKichik) robotKichik($("#aiRobot"));
   el.querySelectorAll(".tez button").forEach(b => b.onclick = () => { titra(); och(b.dataset.o, null, true); });
   $("#qid").onkeydown = ev => { if (ev.key === "Enter" && ev.target.value.trim()) och("qidiruv", ev.target.value.trim(), true); };
   const dz = await dizaynlarOl();
@@ -250,16 +253,18 @@ async function turlarOl() {
   return H.turlar;
 }
 
-SAHIFALAR.ai = async (el, p) => {
+SAHIFALAR.buyurtma = async (el, p) => {
   const tl = await turlarOl();
   const b = H.buyurtma = p && p.karta ? Object.assign({ olcham: {}, muddat: "", tel: H.men.tel || "" }, p)
-    : { karta: { tur: null, maydonlar: {}, izoh: "" }, olcham: {}, muddat: "", tel: H.men.tel || "", dizayn: "" };
+    : { karta: { tur: null, maydonlar: {}, izoh: "" }, olcham: {}, muddat: "", tel: H.men.tel || "", dizayn: "", usta: (p && p.usta) || "" };
   b.karta.maydonlar = b.karta.maydonlar || {};
-  aiQadam1(el, tl, b);
+  // AI yordamchidan tayyor tavsif bilan kelganda — turi aniq bo'lsa to'g'ridan-to'g'ri tafsilotlarga
+  if (p && p.karta && p.karta.tur && Object.keys(b.karta.maydonlar).length) aiQadam2(el, tl, b);
+  else aiQadam1(el, tl, b);
 };
 
 function aiQadam1(el, tl, b) {
-  el.innerHTML = ichkiSarlavha(t("AI bilan buyurtma")) + `<main>
+  el.innerHTML = ichkiSarlavha(t("Buyurtma berish")) + `<main>
     <div class="karta"><h3>${e(t("Nima kerak?"))}</h3>
       <textarea id="aiMatn" placeholder="${e(t("Masalan: to'yga ko'k adras ko'ylak kerak"))}"></textarea>
       <button class="tugma" id="aiBos" style="margin-top:10px">🤖 ${e(t("AI tahlil qilsin"))}</button>
@@ -382,7 +387,7 @@ function aiQadam4(el, tl, b) {
   $("#yub").onclick = () => urin(async () => {
     $("#yub").disabled = true;
     try {
-      const r = await api("buyurtma", { karta: b.karta, olcham: b.olcham, muddat: b.muddat, tel: b.tel, dizayn: b.dizayn });
+      const r = await api("buyurtma", { karta: b.karta, olcham: b.olcham, muddat: b.muddat, tel: b.tel, dizayn: b.dizayn, usta: b.usta || "" });
       H.men.tel = b.tel;
       try { tg && tg.HapticFeedback.notificationOccurred("success"); } catch (_) {}
       el.innerHTML = ichkiSarlavha(t("Buyurtma yuborildi!")) + `<main><div class="karta" style="text-align:center">
@@ -450,7 +455,7 @@ function dizaynVaraq(d) {
   $("#dzB", v).onclick = () => urin(async () => {
     const r = await api("dizayn_karta", { id: d.id });
     v.remove();
-    och("ai", { karta: r.karta, dizayn: d.id }, true);
+    och("buyurtma", { karta: r.karta, dizayn: d.id }, true);
   });
 }
 
@@ -526,7 +531,7 @@ SAHIFALAR.buyurtmalar = async (el, p) => {
       <div class="segment"><button data-t="tikish" class="${tab === "tikish" ? "tan" : ""}">🪡 ${e(t("Tikish"))} (${r.tikish.length})</button>
       <button data-t="sotuv" class="${tab === "sotuv" ? "tan" : ""}">🛍 ${e(t("Do'kon"))} (${r.sotuv.length})</button></div>
       ${royxat.length ? royxat.map(b => tab === "tikish" ? tikishKarta(b) : sotuvKarta(b)).join("")
-        : `<div class="bosh-holat"><span>📦</span>${e(t("Hali buyurtma yo'q"))}<br><br><button class="tugma" style="width:auto" onclick="och('ai',null,true)">🤖 ${e(t("AI bilan buyurtma"))}</button></div>`}</main>`;
+        : `<div class="bosh-holat"><span>📦</span>${e(t("Hali buyurtma yo'q"))}<br><br><button class="tugma" style="width:auto" onclick="och('buyurtma',null,true)">✂️ ${e(t("Buyurtma berish"))}</button></div>`}</main>`;
     el.querySelectorAll(".segment button").forEach(b => b.onclick = () => { tab = b.dataset.t; chiz(); });
     tikishUla(el, r);
   };
@@ -550,6 +555,8 @@ function tikishKarta(b) {
   if (b.holat === "yangi") {
     amal = b.takliflar.length ? `<h3 style="margin-top:12px">💬 ${e(t("Takliflar"))} (${b.takliflar.length})</h3>${b.takliflar.map(x => `<div class="taklif">
       ${ustaQator(x.usta)}<p style="margin:6px 0"><b style="color:var(--qizil);font-size:18px">${pul(x.narx)}</b> · 🗓 ${x.kun} ${e(tc("kun"))}</p>
+      <p class="xira">💳 ${e(t("To'lov sharti"))}: ${S.oldindan}% ${e(t("oldindan"))} (${pul(Math.ceil(x.narx * S.oldindan / 100 / 1000) * 1000)}), ${e(t("qolgani tayyor bo'lganda"))}</p>
+      ${x.usta.narx_shart && x.usta.narx_shart !== "-" ? `<p class="xira">🤝 ${e(x.usta.narx_shart)}</p>` : ""}
       ${x.izoh ? `<p class="xira">💬 ${e(x.izoh)}</p>` : ""}
       <div class="qator wrap" style="margin-top:8px"><button class="tugma kichik" data-tanla="${e(x.usta_id)}" data-r="${b.raqam}">✅ ${e(t("Tanlash"))}</button>
       <button class="tugma oq kichik" data-yoz="${e(x.usta_id)}" data-r="${b.raqam}">❓ ${e(t("Savol berish"))}</button>
@@ -652,7 +659,7 @@ SAHIFALAR.matolar = async (el) => {
     <p>✂️ <b>${e(t("Mos kiyimlar"))}:</b> ${e(tc(m.mos))}</p><p>🧼 <b>${e(t("Parvarish"))}:</b> ${e(tc(m.parvarish))}</p>
     <button class="tugma kichik" style="margin-top:10px" data-m="${e(m.kod)}">🤖 ${e(t("Shu matodan buyurtma"))}</button></div></details>`).join("")}</main>`;
   el.querySelectorAll("[data-m]").forEach(b => b.onclick = () =>
-    och("ai", { karta: { tur: null, maydonlar: { mato: b.dataset.m, material: b.dataset.m }, izoh: "" } }, true));
+    och("buyurtma", { karta: { tur: null, maydonlar: { mato: b.dataset.m, material: b.dataset.m }, izoh: "" } }, true));
 };
 
 SAHIFALAR.olchamlar = async (el) => {
@@ -784,7 +791,8 @@ SAHIFALAR.men = async (el) => {
   const ub = $("#uB");
   if (ub) ub.onclick = () => {
     const v = varaq(`<main><h3 class="bolim-nom">🪡 ${e(t("Hunarmand bo'lish"))}</h3><div class="karta">
-      ${[["ism", "Ism"], ["shahar", "Shahar"], ["ixtisos", "Nima tikasiz?"], ["tajriba", "Tajriba (yil)"], ["tel", "Telefon"]].map(([k, n]) =>
+      ${[["ism", "Ism"], ["shahar", "Shahar"], ["ixtisos", "Nima tikasiz?"], ["tajriba", "Tajriba (yil)"], ["ustaxona", "Ustaxona nomi"],
+        ["yonalish", "Yo'nalish"], ["muddat", "Odatdagi tikish muddati"], ["narx_shart", "Narx kelishuv shartlari"], ["tel", "Telefon"]].map(([k, n]) =>
         `<label>${e(t(n))}</label><input data-u="${k}" value="${e(k === "ism" ? m.ism : k === "tel" ? m.tel : "")}">`).join("")}
       <button class="tugma" id="uY" style="margin-top:12px">${e(t("Ariza yuborish"))}</button></div></main>`);
     $("#uY", v).onclick = () => urin(async () => {
@@ -912,7 +920,7 @@ SAHIFALAR.admin = async (el, tab) => {
     const forma = () => {
       const f = { mahsulot: [["nom", "Nomi"], ["tavsif", "Tavsif"], ["kategoriya", "Kategoriya"], ["narx", "Narx"], ["zaxira", "S:2, M:3, L:1"], ["sotuvchi", "Sotuvchi"]],
         dizayn: [["nom", "Nomi"], ["tavsif", "Tavsif"], ["kategoriya", "Kategoriya"], ["uslub", "O'zbek / Qoraqalpoq"], ["mato", "Mato"], ["rang", "Rang"], ["kiyim", "ko'ylak / sumka / nimcha ..."]],
-        dars: [["nom", "Nomi"], ["tavsif", "Tavsif"], ["hunar", "Kashtachilik / Zardo'zlik / Ko'rpachado'zlik / Tikuvchilik / Boshqa hunarlar"], ["havola", "https://..."]] }[qt];
+        dars: [["nom", "Nomi"], ["tavsif", "Tavsif"], ["hunar", "tikuvchilik / milliy / kashta / zardozlik / korpacha / doppi / quroq / toquv / bezash"], ["daraja", "Boshlang'ich / O'rta / Murakkab"], ["havola", "https://..."]] }[qt];
       $("#qF").innerHTML = f.map(([k, n]) => `<label>${e(t(n))}</label><input data-f="${k}" placeholder="${e(n)}">`).join("")
         + (qt !== "dars" ? `<button class="tugma oq" id="qR" style="margin-top:10px">📷 ${e(t("Rasm"))}</button>` : "")
         + `<button class="tugma" id="qY" style="margin-top:10px">➕ ${e(t("Qo'shish"))}</button>`;

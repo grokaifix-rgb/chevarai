@@ -90,6 +90,47 @@ def portfolio_korsat(kimga, usta_uid):
         api("sendMediaGroup", chat_id=kimga, media=media)
 
 
+# =====================  HUNARMANDLAR RO'YXATI (mijoz uchun)  =====================
+
+def karta_matni(u):
+    p = DATA["foydalanuvchilar"].get(str(u), {})
+    q = ["🪡 <b>" + esc(p.get("ustaxona") if p.get("ustaxona") not in (None, "", "-") else p.get("ism") or "Hunarmand") + "</b>"]
+    if p.get("ustaxona") not in (None, "", "-"):
+        q.append("👤 " + (p.get("ism") or ""))
+    for belgi, k in (("📍", "shahar"), ("🧭", "yonalish"), ("🧵", "ixtisos"), ("🗓", "muddat"), ("💬", "narx_shart")):
+        if p.get(k) and p[k] != "-":
+            q.append(belgi + " " + str(p[k]))
+    q.append(reyting_matni(u))
+    sh = [s for s in p.get("sharhlar", []) if s.get("matn")][-2:]
+    for s in sh:
+        q.append("💭 " + "⭐️" * int(s.get("baho", 0)) + " «" + s["matn"][:120] + "»")
+    if sh:
+        q.append("<i>Sharhlar faqat yakunlangan buyurtmalardan.</i>")
+    return "\n".join(q)
+
+
+def ustalar_royxati(uid):
+    from core import tasdiqlangan_ustalar
+    ustalar = sorted(tasdiqlangan_ustalar(), key=lambda u: -usta_reyting(u)[0])
+    if not ustalar:
+        yubor(uid, "🪡 Hozircha faol hunarmandlar yo'q. Buyurtma bersangiz, admin mos usta topadi.")
+        return
+    yubor(uid, "🪡 <b>Hunarmandlarimiz</b> — profilni ko'rish uchun tanlang:",
+          kb=tugmalar([[((DATA["foydalanuvchilar"].get(str(u), {}).get("ustaxona") or "").strip("-") or
+                         DATA["foydalanuvchilar"].get(str(u), {}).get("ism") or "Hunarmand", "upr_" + str(u))]
+                       for u in ustalar[:20]]))
+
+
+def usta_profil_korsat(kimga, u):
+    p = DATA["foydalanuvchilar"].get(str(u), {})
+    if p.get("rol") != "usta" or not p.get("tasdiq"):
+        yubor(kimga, "Bu hunarmand topilmadi.")
+        return
+    yubor(kimga, karta_matni(u), kb=tugmalar([
+        [("✂️ Shu ustaga buyurtma", "ubz_" + str(u))],
+        [("🖼 Portfolio", "pf_" + str(u)), ("✉️ Savol yozish", "usv_" + str(u))]]))
+
+
 # =====================  DAM OLISH / TAHRIRLASH  =====================
 
 def pauza_almashtir(uid):
@@ -108,6 +149,8 @@ def tahrir_menyu(uid):
     yubor(uid, "✏️ Nimani o'zgartiramiz?", kb=tugmalar([
         [("👤 Ism", "ut_ism"), ("📍 Shahar", "ut_shahar")],
         [("🪡 Ixtisos", "ut_ixtisos"), ("⏳ Tajriba", "ut_tajriba")],
+        [("🏠 Ustaxona", "ut_ustaxona"), ("🧭 Yo'nalish", "ut_yonalish")],
+        [("🗓 Muddat", "ut_muddat"), ("💬 Narx shartlari", "ut_narx_shart")],
         [("📞 Telefon", "ut_tel")],
     ]))
 
@@ -118,6 +161,10 @@ TAHRIR_SAVOL = {
     "ixtisos": "🪡 Nima tikasiz?",
     "tajriba": "⏳ Necha yil tajribangiz bor?",
     "tel": "📞 Yangi telefon raqam:",
+    "ustaxona": "🏠 Ustaxona nomi:",
+    "yonalish": "🧭 Yo'nalishingiz (masalan: Kashtachilik, Milliy kiyim tikish):",
+    "muddat": "🗓 Odatdagi tikish muddati (masalan: 7–10 kun):",
+    "narx_shart": "💬 Narx kelishuv shartlari:",
 }
 
 

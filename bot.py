@@ -32,7 +32,7 @@ from core import (ADMINLAR, ALOQA_TEL, ALOQA_TG, BOSH_ADMIN, DATA, KARTA,
                   KARTA_EGASI, OLDINDAN, PLATFORMA, TOKEN, adminlarga, admin_mi,
                   api, holat, holat_ol, holat_tozala, log, menyu_tugmalari,
                   mijoz_narxi, profil, pul, saqla, tahrirla, tasdiqlangan_ustalar,
-                  tugmalar, vaqt, yaxlit, yubor, javob_ber, AI_CFG,
+                  tugmalar, vaqt, yaxlit, yubor, javob_ber, AI_CFG, QULF,
                   esc, rasm_yubor)
 
 
@@ -59,19 +59,19 @@ ADMIN_SALOM = (
 )
 
 MIJOZ_MENYU = menyu_tugmalari([
-    ["🤖 AI bilan buyurtma"],
+    ["🤖 AI yordamchi", "✂️ Buyurtma berish"],
     ["👗 Dizaynlar", "🛍 Do'kon"],
-    ["🛒 Savatim", "📦 Buyurtmalarim"],
-    ["📚 Kataloglar"],
+    ["🧵 Matolar", "📐 O'lchamlar"],
+    ["🪡 Hunarmandlar", "🎓 Akademiya"],
+    ["📦 Buyurtmalarim", "🛒 Savatim"],
     ["ℹ️ Yordam", "🌐 Til"],
-    ["🪡 Men hunarmandman"],
 ])
 
 USTA_MENYU = menyu_tugmalari([
     ["📋 Yangi buyurtmalar"],
     ["🧾 Mening ishlarim", "👤 Profilim"],
     ["🖼 Portfolio", "⏸ Dam olish"],
-    ["🛍 Do'kon", "🤖 AI bilan buyurtma"],
+    ["🤖 AI yordamchi", "🛍 Do'kon"],
     ["📚 Kataloglar", "🌐 Til"],
 ])
 
@@ -88,10 +88,11 @@ ADMIN_MENYU = menyu_tugmalari([
 
 # Admin mijoz rejimiga o'tganda — mijoz tugmalari + panelga qaytish
 MIJOZ_MENYU_ADMIN = menyu_tugmalari([
-    ["🤖 AI bilan buyurtma"],
+    ["🤖 AI yordamchi", "✂️ Buyurtma berish"],
     ["👗 Dizaynlar", "🛍 Do'kon"],
-    ["🛒 Savatim", "📦 Buyurtmalarim"],
-    ["📚 Kataloglar"],
+    ["🧵 Matolar", "📐 O'lchamlar"],
+    ["🪡 Hunarmandlar", "🎓 Akademiya"],
+    ["📦 Buyurtmalarim", "🛒 Savatim"],
     ["🛠 Admin panelga qaytish"],
 ])
 
@@ -211,6 +212,106 @@ def operatorga_yubor(uid, matn):
 
 
 # =====================  AI BO'LIMI: buyurtma yig'ish  =====================
+
+# =====================  AI yordamchi (maslahatchi)  =====================
+
+_AI_BAND = set()  # hozir javob kutayotgan foydalanuvchilar
+
+
+def ai_yordamchi(uid):
+    holat(uid, "ai")
+    saqla()
+    yubor(uid, "🤖 <b>AI yordamchi</b>\n\nSalom! Men Chevar AI maslahatchisiman. Savol bering yoki kiyim "
+               "rasmini yuboring:\n• qaysi fason, rang va mato mos?\n• atlas, adras, shoyi farqi\n"
+               "• o'lchamni qanday olaman?\n• buyurtma uchun nimalar kerak?\n\n"
+               "<i>Rasm yuborsangiz — kiyim turi, rangi, uslubi va bezaklarini tahlil qilib, ustaga "
+               "tushunarli buyurtma tavsifini tuzaman.</i>",
+          kb=tugmalar([[("✂️ Buyurtma berish", "aib_0"), ("🧹 Yangi suhbat", "aiy")]]))
+
+
+def _ai_tugmalar(uid, r):
+    q = []
+    if r.get("qayta"):
+        q.append([("🔄 Qayta urinish", "air")])
+    if r.get("buyurtma"):
+        q.append([("✂️ Shu bo'yicha buyurtma berish", "aib_1")])
+    q.append([("📐 O'lcham maslahati", "msb"), ("🧵 Matolar", "kt_mato")])
+    til = profil(uid).get("til") or "uz"
+    if til != "uz":
+        royxat = [t for qator in q for t, _ in qator]
+        tr = dict(zip(royxat, tarjima.tez(royxat, til)))
+        q = [[(tr.get(t, t), d) for t, d in qator] for qator in q]
+    return tugmalar(q)
+
+
+def _ai_ishchi(uid, matn, file_id, til):
+    """Fon oqimida: AI javobini kutadi, «yozmoqda…» ko'rsatib turadi. Bot sikli to'xtamaydi."""
+    import threading as _th
+    import maslahatchi
+    tayyor = _th.Event()
+
+    def _yozmoqda():
+        while not tayyor.is_set():
+            api("sendChatAction", chat_id=uid, action="typing")
+            tayyor.wait(4.5)
+    _th.Thread(target=_yozmoqda, daemon=True).start()
+    try:
+        rasm = None
+        if file_id:
+            import ilova
+            try:
+                rasm = ilova.rasm_ol(file_id) or b""
+            except Exception:
+                rasm = b""
+        r = maslahatchi.javob(uid, matn, rasm, til)
+    except Exception:
+        log("AI yordamchi xatosi:\n" + traceback.format_exc())
+        r = {"ok": False, "matn": "Kutilmagan xato yuz berdi. «Qayta urinish»ni bosing.", "qayta": True,
+             "buyurtma": "", "ai": False}
+    finally:
+        tayyor.set()
+    try:
+        _ai_natija(uid, r, til)
+    finally:
+        _AI_BAND.discard(uid)
+
+
+def _ai_natija(uid, r, til):
+    with QULF:
+        DATA.setdefault("maslahat_buyurtma", {})[str(uid)] = r.get("buyurtma") or ""
+        saqla()
+    from html import escape as _e
+
+    def _h(s):
+        return _e(s, quote=False)
+    matn_ = _h(r["matn"])
+    if not r.get("ai") and til != "uz":
+        matn_ = tarjima.tez([matn_], til)[0]
+    yubor(uid, ("🤖 " if r.get("ok") else "⚠️ ") + matn_
+          + ("\n\n📝 <b>Buyurtma tavsifi:</b>\n<i>" + _h(r["buyurtma"]) + "</i>" if r.get("buyurtma") else ""),
+          kb=_ai_tugmalar(uid, r), tarj=False)
+
+
+def ai_sora(uid, matn, file_id=""):
+    """Savolni (va rasmni) fon oqimida AI'ga beradi."""
+    import threading as _th
+    if uid in _AI_BAND:
+        yubor(uid, "⏳ Oldingi savolingizga javob tayyorlanmoqda, biroz kuting…")
+        return
+    DATA.setdefault("maslahat_oxirgi", {})[str(uid)] = {"matn": matn, "file_id": file_id}
+    saqla()
+    _AI_BAND.add(uid)
+    til = profil(uid).get("til") or "uz"
+    _th.Thread(target=_ai_ishchi, args=(uid, matn, file_id, til), daemon=True).start()
+
+
+def ai_buyurtmaga(uid, kontekstdan):
+    """AI suhbatidagi tavsif bilan buyurtma oqimini boshlaydi."""
+    tavsif = DATA.get("maslahat_buyurtma", {}).get(str(uid), "") if kontekstdan else ""
+    buyurtma_boshla(uid)
+    if tavsif:
+        suhbat_davom(uid, tavsif)
+
 
 def buyurtma_boshla(uid):
     holat(uid, "suhbat", karta=suhbat.yangi_karta())
@@ -360,6 +461,7 @@ def buyurtma_yarat(uid):
         "muddat": h.get("muddat", ""),
         "dizayn": h.get("dizayn", ""),
         "dizayn_rasm": h.get("dizayn_rasm", ""),
+        "afzal_usta": str(h.get("afzal_usta") or ""),
         "holat": "yangi",
         "takliflar": {},
         "usta": None,
@@ -421,12 +523,14 @@ def ustalarga_yubor(b):
             "Platforma o'z ustamasini alohida qo'shadi.")
     kb = tugmalar([[("💰 Narx taklif qilish", "n_" + b["raqam"])],
                    [("❌ Rad etish", "skip_" + b["raqam"])]])
-    for uid in ustalar:
+    afzal = str(b.get("afzal_usta") or "")
+    for uid in sorted(ustalar, key=lambda u: str(u) != afzal):  # mijoz tanlagan usta birinchi
+        m = ("⭐️ <b>Mijoz aynan sizni tanladi!</b>\n" + matn) if str(uid) == afzal else matn
         if b.get("dizayn_rasm"):
             from core import rasm_yubor
-            rasm_yubor(int(uid), b["dizayn_rasm"], matn, kb)
+            rasm_yubor(int(uid), b["dizayn_rasm"], m, kb)
         else:
-            yubor(int(uid), matn, kb=kb)
+            yubor(int(uid), m, kb=kb)
 
 
 # =====================  HUNARMAND  =====================
@@ -436,6 +540,11 @@ USTA_SAVOLLARI = [
     ("shahar", "📍 Qaysi shahar/tumandasiz?"),
     ("ixtisos", "🪡 Nima tikasiz? (masalan: milliy ko'ylak, chapan, kostyum)"),
     ("tajriba", "⏳ Necha yil tajribangiz bor?"),
+    ("ustaxona", "🏠 Ustaxonangiz nomi? (bo'lmasa «-»)"),
+    ("yonalish", "🧭 Yo'nalishingiz? (masalan: Tikuvchilik, Milliy kiyim tikish, Kashtachilik, Zardo'zlik, "
+                 "Ko'rpachado'zlik, Do'ppido'zlik, Quroqchilik, To'quvchilik, Mato bezash)"),
+    ("muddat", "🗓 Odatda bitta buyurtmani necha kunda tikasiz? (masalan: 7–10 kun)"),
+    ("narx_shart", "💬 Narx bo'yicha shartlaringiz? (masalan: mato mijozdan, narx kelishiladi; 50% oldindan)"),
     ("tel", "📞 Telefon raqamingiz (masalan: +998901234567):"),
 ]
 
@@ -572,7 +681,10 @@ def izoh_qabul(uid, matn):
           + usta.reyting_matni(uid) + "\n"
           + (kuzatuv.sharhlar_matni(uid) + "\n" if kuzatuv.sharhlar_matni(uid) else "") + "\n"
           "💵 Narx: <b>" + pul(mijoz_narxi(usta_narx)) + "</b>\n"
-          "🗓 Muddat: <b>" + kun + " kun</b>"
+          "🗓 Muddat: <b>" + kun + " kun</b>\n"
+          "💳 To'lov sharti: " + str(int(OLDINDAN)) + "% oldindan (" + pul(yaxlit(mijoz_narxi(usta_narx) * OLDINDAN / 100.0, 1000))
+          + "), qolgani tayyor bo'lganda"
+          + ("\n🤝 Narx kelishuvi: " + p["narx_shart"] if p.get("narx_shart") not in (None, "", "-") else "")
           + ("\n💬 <i>" + izoh + "</i>" if izoh else "")
           + "\n\nBu taklifni qabul qilasizmi?",
           kb=tugmalar(qatorlar))
@@ -883,6 +995,10 @@ def usta_profil(uid):
           "Shahar: " + (p.get("shahar") or "-") + "\n"
           "Ixtisos: " + (p.get("ixtisos") or "-") + "\n"
           "Tajriba: " + str(p.get("tajriba") or "-") + " yil\n"
+          "Ustaxona: " + (p.get("ustaxona") or "-") + "\n"
+          "Yo'nalish: " + (p.get("yonalish") or "-") + "\n"
+          "Muddat: " + (p.get("muddat") or "-") + "\n"
+          "Narx shartlari: " + (p.get("narx_shart") or "-") + "\n"
           "Telefon: " + (p.get("tel") or "-") + "\n"
           "Holat: " + ("✅ tasdiqlangan" if p.get("tasdiq") else "⏳ kutilmoqda")
           + (" · ⏸ dam olishda" if p.get("pauza") else "") + "\n"
@@ -940,6 +1056,18 @@ def xabar(msg):
             return
         if bosqich == "yoz" and "photo" in msg:
             usta.yozish_yubor(uid, msg)
+            return
+        if bosqich in ("", "ai", "suhbat") and not (admin_mi(uid) and p.get("rejim") != "mijoz"):
+            hujjat = msg.get("document") or {}
+            if not file_id and not str(hujjat.get("mime_type", "")).startswith("image/"):
+                yubor(uid, "⚠️ Bu faylni o'qiy olmayman. Kiyim rasmini JPG yoki PNG ko'rinishida yuboring.")
+                return
+            if hujjat.get("file_size", 0) > 7 * 1024 * 1024:
+                yubor(uid, "⚠️ Rasm juda katta (7 MB dan oshmasin). Kichikroq rasm yuboring.")
+                return
+            if bosqich != "ai":
+                holat(uid, "ai")
+            ai_sora(uid, esc(msg.get("caption") or ""), file_id or hujjat.get("file_id", ""))
             return
 
     # Foydalanuvchi matnidagi < > & belgilar xabarni buzmasligi uchun
@@ -1077,8 +1205,23 @@ def xabar(msg):
     if past.startswith("/usta") or matn == "🪡 Men hunarmandman":
         usta_royxat_boshla(uid)
         return
-    if past.startswith("/buyurtma") or matn == "🤖 AI bilan buyurtma":
+    if past.startswith("/ai") or matn == "🤖 AI yordamchi":
+        ai_yordamchi(uid)
+        return
+    if past.startswith("/buyurtma") or matn in ("🤖 AI bilan buyurtma", "✂️ Buyurtma berish"):
         buyurtma_boshla(uid)
+        return
+    if matn == "🧵 Matolar":
+        katalog.matolar_royxati(uid)
+        return
+    if matn == "📐 O'lchamlar":
+        katalog.olchamlar(uid)
+        return
+    if matn == "🎓 Akademiya":
+        katalog.akademiya(uid)
+        return
+    if matn == "🪡 Hunarmandlar":
+        usta.ustalar_royxati(uid)
         return
     if past.startswith("/dizayn") or matn == "👗 Dizaynlar":
         dokon.dizaynlar_royxati(uid)
@@ -1103,7 +1246,12 @@ def xabar(msg):
         return
 
     # --- Bosqichlar ---
-    if bosqich == "suhbat":
+    if bosqich == "ai":
+        ai_sora(uid, matn)
+    elif bosqich == "suhbat" and matn.rstrip().endswith("?") and len(matn) > 15:
+        # Buyurtma paytida berilgan erkin savol — maslahatchi javob beradi, buyurtma saqlanadi
+        ai_sora(uid, matn)
+    elif bosqich == "suhbat":
         suhbat_davom(uid, matn)
     elif bosqich == "olcham":
         i = h.get("olcham_indeks", 0)
@@ -1157,6 +1305,18 @@ def xabar(msg):
         katalog.dars_davom(uid, msg, matn)
     elif bosqich == "operator":
         operatorga_yubor(uid, matn)
+    elif bosqich in ("ustaga_savol", "ustadan_javob"):
+        kimga = h.get("kimga")
+        holat_tozala(uid)
+        saqla()
+        if kimga:
+            if bosqich == "ustaga_savol":
+                yubor(int(kimga), "✉️ <b>Mijozdan savol</b> (" + (p.get("ism") or "mijoz") + "):\n\n" + matn[:1000],
+                      kb=tugmalar([[("↩️ Javob berish", "ujv_" + str(uid))]]))
+            else:
+                yubor(int(kimga), "✉️ <b>Hunarmand javobi</b> (" + (p.get("ustaxona") or p.get("ism") or "usta")
+                      + "):\n\n" + matn[:1000], kb=tugmalar([[("↩️ Yana yozish", "usv_" + str(uid))]]))
+            yubor(uid, "✅ Yuborildi.", menyu=menyu(uid))
     elif bosqich == "opjavob" and admin_mi(uid):
         kimga = h.get("opj")
         holat_tozala(uid)
@@ -1199,11 +1359,11 @@ def xabar(msg):
     elif admin_mi(uid) and p.get("rejim") != "mijoz":
         yubor(uid, "Pastdagi panel tugmalaridan foydalaning. Buyurtmani sinab "
                    "ko'rish uchun «👤 Mijoz rejimiga o'tish».", menyu=ADMIN_MENYU)
-    elif len(matn) > 8:
-        # Bosqich yo'q: erkin matnni buyurtma deb qabul qilamiz
-        holat(uid, "suhbat", suhbat=[], buyurtma={}, savollar=0)
+    elif len(matn) > 2:
+        # Bosqich yo'q: erkin savol — AI yordamchi javob beradi (buyurtma uchun alohida tugma bor)
+        holat(uid, "ai")
         saqla()
-        suhbat_davom(uid, matn)
+        ai_sora(uid, matn)
     else:
         salom(uid)
 
@@ -1213,6 +1373,24 @@ def tugma(cq):
     data = cq.get("data", "")
     msg = cq.get("message", {})
     message_id = msg.get("message_id")
+    if data in ("air", "aiy") or data.startswith("aib_"):
+        javob_ber(cq["id"])
+        if profil(uid).get("bloklangan"):
+            return
+        if data == "aiy":
+            import maslahatchi
+            maslahatchi.tozala(uid)
+            ai_yordamchi(uid)
+        elif data == "air":
+            o = DATA.get("maslahat_oxirgi", {}).get(str(uid))
+            if o:
+                holat(uid, "ai")
+                ai_sora(uid, o.get("matn", ""), o.get("file_id", ""))
+            else:
+                ai_yordamchi(uid)
+        else:
+            ai_buyurtmaga(uid, data == "aib_1")
+        return
     javob_ber(cq["id"])
 
     # --- Til tanlash ---
@@ -1326,10 +1504,13 @@ def tugma(cq):
         katalog.dars_qosh_boshla(uid)
         return
     if data.startswith("dq_") and admin_mi(uid):
-        katalog.dars_hunar(uid, int(data[3:]))
+        katalog.dars_hunar(uid, data[3:])
+        return
+    if data.startswith("dd_") and admin_mi(uid) and data[3:].isdigit() and int(data[3:]) < 3:
+        katalog.dars_daraja(uid, data[3:])
         return
     if data.startswith("ak_"):
-        katalog.hunar_darslari(uid, int(data[3:]))
+        katalog.hunar_darslari(uid, data[3:])
         return
     if data.startswith("oj_"):
         katalog.olchamlar(uid, data[3:])
@@ -1413,6 +1594,31 @@ def tugma(cq):
         return
     if data.startswith("ut_"):
         usta.tahrir_boshla(uid, data[3:])
+        return
+    if data.startswith("upr_"):
+        usta.usta_profil_korsat(uid, data[4:])
+        return
+    if data.startswith("ubz_"):
+        q = DATA["foydalanuvchilar"].get(data[4:], {})
+        if q.get("rol") == "usta" and q.get("tasdiq"):
+            buyurtma_boshla(uid)
+            holat_ol(uid)["afzal_usta"] = data[4:]
+            saqla()
+            yubor(uid, "⭐️ Buyurtma avval <b>" + esc(q.get("ustaxona") if q.get("ustaxona") not in (None, "", "-")
+                                                  else q.get("ism") or "shu usta") + "</b>ga yuboriladi.")
+        return
+    if data.startswith("usv_"):
+        q = DATA["foydalanuvchilar"].get(data[4:], {})
+        if q.get("rol") == "usta" and q.get("tasdiq") and str(uid) != data[4:]:
+            holat(uid, "ustaga_savol", kimga=data[4:])
+            saqla()
+            yubor(uid, "✉️ Savolingizni yozing — hunarmandga bot orqali yetkazaman (telefon raqamingiz "
+                       "ko'rsatilmaydi).\n<i>Bekor qilish: /bekor</i>")
+        return
+    if data.startswith("ujv_") and profil(uid).get("rol") == "usta":
+        holat(uid, "ustadan_javob", kimga=data[4:])
+        saqla()
+        yubor(uid, "↩️ Javobingizni yozing:\n<i>Bekor qilish: /bekor</i>")
         return
 
     # --- To'lov ---
@@ -1566,7 +1772,8 @@ def main():
 
     api("setMyCommands", commands=[
         {"command": "start", "description": "Boshlash"},
-        {"command": "buyurtma", "description": "AI bilan buyurtma berish"},
+        {"command": "ai", "description": "AI yordamchi — savol va rasm tahlili"},
+        {"command": "buyurtma", "description": "Buyurtma berish"},
         {"command": "dizayn", "description": "Tayyor dizaynlar"},
         {"command": "dokon", "description": "Do'kon — tayyor mahsulotlar"},
         {"command": "savat", "description": "Savatim"},

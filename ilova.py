@@ -114,6 +114,9 @@ def _usta_info(u, token, tolik=False):
          "ixtisos": p.get("ixtisos", ""), "tajriba": p.get("tajriba", ""),
          "reyting": round(ort, 1), "baholar": soni, "bajarilgan": yakun,
          "pauza": bool(p.get("pauza")),
+         "ustaxona": "" if p.get("ustaxona") == "-" else p.get("ustaxona", ""),
+         "yonalish": p.get("yonalish", ""), "muddat": p.get("muddat", ""),
+         "narx_shart": p.get("narx_shart", ""),
          "portfolio": [_rasm_url(r["rasm"], token) for r in p.get("portfolio", [])[:10]]}
     if tolik:
         d["sharhlar"] = [{"baho": s["baho"], "matn": s.get("matn", ""), "mijoz": s.get("mijoz", ""),
@@ -228,19 +231,22 @@ def api_buyurtma(uid, d, token):
     import bot
     import suhbat
     karta = d.get("karta") or {}
+    if str(d.get("usta") or "") == str(uid):
+        d["usta"] = ""
     if karta.get("tur") not in suhbat.TURLAR:
         raise Xato("Mahsulot turi tanlanmagan")
     tel = (d.get("tel") or profil(uid).get("tel") or "").replace(" ", "")
     if len(tel) < 7:
         raise Xato("Telefon raqamni kiriting")
     olcham = {k: str(v)[:20] for k, v in (d.get("olcham") or {}).items()
-              if k in ("razmer", "boy", "kokrak", "bel", "son") and v}
+              if k in ("razmer", "boy", "kokrak", "bel", "son", "yelka", "yeng", "uzunlik") and v}
     dz = DATA["dizaynlar"].get(d.get("dizayn") or "")
     holat(uid, "yakuniy", karta={"tur": karta["tur"], "oxirgi": None,
                                  "maydonlar": {k: str(v)[:120] for k, v in karta.get("maydonlar", {}).items() if v},
                                  "izoh": (karta.get("izoh") or "")[:300]},
           olcham=olcham, muddat=(d.get("muddat") or "")[:60], tel=tel,
-          dizayn=dz["id"] if dz else "", dizayn_rasm=dz.get("rasm", "") if dz else "")
+          dizayn=dz["id"] if dz else "", dizayn_rasm=dz.get("rasm", "") if dz else "",
+          afzal_usta=str(d.get("usta") or "") if str(d.get("usta") or "") in DATA["foydalanuvchilar"] else "")
     p = profil(uid)
     if p.get("rol") != "usta":
         p["tel"] = tel
@@ -473,12 +479,23 @@ def api_kataloglar(uid, d, token):
     import katalog
     return {"matolar": katalog.MATOLAR,
             "olcham": {"ayol": katalog.AYOL, "erkak": katalog.ERKAK, "bola": katalog.BOLA},
-            "hunarlar": katalog.HUNARLAR,
-            "darslar": [{"hunar": x["hunar"], "nom": x["nom"], "tavsif": x.get("tavsif", ""),
-                         "havola": x.get("havola", ""), "video": bool(x.get("video")), "id": x.get("id")}
-                        for x in DATA.get("darslar", [])],
-            "qidiruv": {h: "https://www.youtube.com/results?search_query=" + urllib.parse.quote(q)
-                        for h, q in katalog.QIDIRUV.items()}}
+            "yonalishlar": [dict(y, videolar=katalog.video_havolalar(y),
+                                 darslar=[{"nom": x["nom"], "tavsif": x.get("tavsif", ""), "daraja": x.get("daraja", ""),
+                                           "havola": x.get("havola", ""), "video": bool(x.get("video")),
+                                           "id": x.get("id")} for x in katalog.yonalish_darslari(y)],
+                                 ustalar=_yonalish_ustalari(y, token))
+                            for y in katalog.yonalishlar(admin_mi(uid))],
+            "darajalar": katalog.DARAJALAR}
+
+
+def _yonalish_ustalari(y, token):
+    q = []
+    for u, p in DATA["foydalanuvchilar"].items():
+        if p.get("rol") == "usta" and p.get("tasdiq") and not p.get("bloklangan") \
+                and y["nom"].lower()[:5] in ((p.get("ixtisos") or "") + " " + (p.get("yonalish") or "")).lower():
+            q.append({"id": u, "ism": (p.get("ustaxona") or "").strip("-") or p.get("ism", "Usta"),
+                      "hudud": p.get("shahar", "")})
+    return q[:12]
 
 
 def api_dars_video(uid, d, token):
@@ -493,10 +510,21 @@ def api_dars_video(uid, d, token):
 def api_maslahat(uid, d, token):
     import katalog
     jins = d.get("jins")
-    boy, vazn = int(d.get("boy") or 0), int(d.get("vazn") or 0)
-    if jins not in ("ayol", "erkak", "bola") or not 60 <= boy <= 220 or (jins != "bola" and not 25 <= vazn <= 200):
-        raise Xato("Bo'y (sm) va vaznni (kg) to'g'ri kiriting")
-    izoh, v = katalog.tavsiya(jins, boy, vazn)
+    if jins not in ("ayol", "erkak", "bola"):
+        raise Xato("Kim uchun tikilishini tanlang")
+    q = {}
+    for k in ("boy", "vazn", "kokrak", "bel", "son"):
+        bosh = str(d.get(k) if d.get(k) is not None else "").strip()
+        if not bosh and (k in ("kokrak", "bel", "son") or (k == "vazn" and jins == "bola")):
+            q[k] = 0
+            continue
+        v, xato = katalog.son_oqi(bosh, k)
+        if xato:
+            raise Xato(xato)
+        q[k] = v
+    if jins != "bola" and q["vazn"] < 25:
+        raise Xato("Kattalar uchun vazn 25–250 kg oralig'ida bo'lishi kerak")
+    izoh, v = katalog.tavsiya(jins, q["boy"], q["vazn"], q["kokrak"], q["bel"], q["son"])
     return {"izoh": izoh, "variantlar": v}
 
 
@@ -506,6 +534,20 @@ def api_ustalar(uid, d, token):
     royxat = [_usta_info(u, token, tolik=True) for u in ustalar]
     royxat.sort(key=lambda x: (-x["reyting"], -x["bajarilgan"]))
     return {"ustalar": royxat}
+
+
+def api_usta_xabar(uid, d, token):
+    """Mijoz hunarmandga bot orqali savol yozadi (telefon raqamlar oshkor qilinmaydi)."""
+    u = str(d.get("usta") or "")
+    q = DATA["foydalanuvchilar"].get(u, {})
+    matn = core.esc(str(d.get("matn") or "").strip())[:1000]
+    if q.get("rol") != "usta" or not q.get("tasdiq") or u == str(uid):
+        raise Xato("Hunarmand topilmadi", 404)
+    if len(matn) < 2:
+        raise Xato("Savolingizni yozing")
+    yubor(int(u), "✉️ <b>Mijozdan savol</b> (" + (profil(uid).get("ism") or "mijoz") + "):\n\n" + matn,
+          kb=core.tugmalar([[("↩️ Javob berish", "ujv_" + str(uid))]]))
+    return {"ok": True}
 
 
 def api_profil(uid, d, token):
@@ -520,7 +562,7 @@ def api_profil(uid, d, token):
         p["tel"] = str(d["tel"]).replace(" ", "")[:20]
     if "olchamlar" in d:  # saqlangan o'lchamlar (qo'shimcha imkoniyat)
         p["olchamlar"] = {k: str(v)[:20] for k, v in (d["olchamlar"] or {}).items()
-                          if k in ("razmer", "boy", "kokrak", "bel", "son") and v}
+                          if k in ("razmer", "boy", "kokrak", "bel", "son", "yelka", "yeng", "uzunlik") and v}
     saqla()
     return api_kirish(uid, {}, token)
 
@@ -563,11 +605,13 @@ def api_usta_royxat(uid, d, token):
     p = profil(uid)
     if p.get("rol") == "usta":
         raise Xato("Ariza allaqachon yuborilgan" if not p.get("tasdiq") else "Siz allaqachon hunarmandsiz")
-    maydon = {k: core.esc(str(d.get(k) or "").strip())[:120] for k in ("ism", "shahar", "ixtisos", "tajriba", "tel")}
+    maydon = {k: core.esc(str(d.get(k) or "").strip())[:200] for k in ("ism", "shahar", "ixtisos", "tajriba", "tel")}
     if not all(maydon.values()):
         raise Xato("Barcha maydonlarni to'ldiring")
+    qoshimcha = {k: core.esc(str(d.get(k) or "").strip())[:200] or "-"
+                 for k in ("ustaxona", "yonalish", "muddat", "narx_shart")}
     holat(uid, "usta_reg", usta_indeks=len(bot.USTA_SAVOLLARI) - 1,
-          usta={k: maydon[k] for k in ("ism", "shahar", "ixtisos", "tajriba")})
+          usta=dict({k: maydon[k] for k in ("ism", "shahar", "ixtisos", "tajriba")}, **qoshimcha))
     bot.usta_reg_davom(uid, maydon["tel"])
     return api_kirish(uid, {}, token)
 
@@ -654,9 +698,9 @@ def api_usta_portfolio(uid, d, token):
 
 def api_usta_profil(uid, d, token):
     p = _usta(uid)
-    for k in ("ism", "shahar", "ixtisos", "tajriba", "tel"):
+    for k in ("ism", "shahar", "ixtisos", "tajriba", "tel", "ustaxona", "yonalish", "muddat", "narx_shart"):
         if d.get(k):
-            p[k] = core.esc(str(d[k]).strip())[:120]
+            p[k] = core.esc(str(d[k]).strip())[:200]
     saqla()
     return {"men": _usta_info(uid, token, tolik=True)}
 
@@ -747,6 +791,30 @@ def api_admin_amal(uid, d, token):
         p = profil(x)
         p["bloklangan"] = not p.get("bloklangan")
         ok = True
+    elif amal in ("ak_nom", "ak_yashir", "ak_qosh"):
+        import katalog
+        soz = DATA.setdefault("akademiya", {"nomlar": {}, "yashirin": [], "qoshimcha": []})
+        nom = core.esc(str(d.get("nom") or "").strip())[:60]
+        if any(s in nom.lower() for s in katalog.TAQIQLANGAN):
+            raise Xato("Akademiyaga faqat mato va tikuvchilikka oid hunarlar qo'shiladi")
+        if amal == "ak_qosh":
+            if len(nom) < 3:
+                raise Xato("Yo'nalish nomini yozing")
+            kod = "y" + str(len(soz.setdefault("qoshimcha", [])) + 1)
+            soz["qoshimcha"].append({"kod": kod, "nom": nom,
+                                     "tanishtiruv": core.esc(str(d.get("tavsif") or ""))[:400],
+                                     "buyumlar": core.esc(str(d.get("buyumlar") or ""))[:200],
+                                     "asboblar": core.esc(str(d.get("asboblar") or ""))[:300], "qidiruv": [nom]})
+            ok = True
+        else:
+            ok = bool(katalog.yonalish(x))
+            if ok and amal == "ak_nom":
+                if len(nom) < 3:
+                    raise Xato("Yangi nomni yozing")
+                soz.setdefault("nomlar", {})[x] = nom
+            elif ok:
+                y = soz.setdefault("yashirin", [])
+                y.remove(x) if x in y else y.append(x)
     elif amal in ("dizayn_faol", "mahsulot_faol"):
         jadval = DATA["dizaynlar" if amal == "dizayn_faol" else "mahsulotlar"]
         ok = x in jadval
@@ -794,9 +862,11 @@ def api_admin_qosh(uid, d, token):
         DATA["dizaynlar"][kod] = yangi
     elif tur == "dars":
         import katalog
-        if d.get("hunar") not in katalog.HUNARLAR or not str(d.get("havola", "")).startswith("http"):
-            raise Xato("Hunar va havolani kiriting")
+        if not katalog.yonalish(d.get("hunar")) or not str(d.get("havola", "")).startswith("http"):
+            raise Xato("Yo'nalish va havolani kiriting")
         DATA.setdefault("darslar", []).append({"hunar": d["hunar"], "nom": nom, "tavsif": yangi["tavsif"],
+                                               "daraja": d.get("daraja") if d.get("daraja") in katalog.DARAJALAR
+                                               else katalog.DARAJALAR[0],
                                                "havola": d["havola"][:300], "video": "",
                                                "id": len(DATA["darslar"]) + 1, "qoshildi": vaqt()})
         kod = "dars"
@@ -818,14 +888,34 @@ YOLLAR = {
     "bekor": api_bekor, "yoz": api_yoz, "dizaynlar": api_dizaynlar, "dizayn_karta": api_dizayn_karta,
     "mahsulotlar": api_mahsulotlar, "savat": api_savat, "rasmiylashtir": api_rasmiylashtir,
     "kataloglar": api_kataloglar, "dars_video": api_dars_video, "maslahat": api_maslahat,
-    "ustalar": api_ustalar, "profil": api_profil, "sevimli": api_sevimli, "operator": api_operator,
+    "ustalar": api_ustalar, "profil": api_profil, "usta_xabar": api_usta_xabar, "sevimli": api_sevimli, "operator": api_operator,
     "usta/royxat": api_usta_royxat, "usta/buyurtmalar": api_usta_buyurtmalar, "usta/taklif": api_usta_taklif,
     "usta/rad": api_usta_rad, "usta/tayyor": api_usta_tayyor, "usta/pauza": api_usta_pauza,
     "usta/portfolio": api_usta_portfolio, "usta/profil": api_usta_profil,
     "admin/holat": api_admin_holat, "admin/amal": api_admin_amal, "admin/qosh": api_admin_qosh,
     "admin/zaxira": api_admin_zaxira,
 }
-QULFSIZ = {"ai_ajrat": api_ai_ajrat}  # uzoq AI chaqiruvi — bot siklini to'xtatmasin
+def api_ai_maslahat(uid, d, token):
+    """AI maslahatchi: matn va/yoki rasm (base64). Bazani faqat qisqa qulflaydi — AI chaqiruvi qulfsiz."""
+    import maslahatchi
+    with QULF:
+        if DATA["foydalanuvchilar"].get(str(uid), {}).get("bloklangan"):
+            raise Xato("Kirish cheklangan", 403)
+        til = profil(uid).get("til") or "uz"
+    if d.get("yangi"):
+        maslahatchi.tozala(uid)
+        return {"ok": True}
+    rasm = None
+    if d.get("rasm"):
+        try:
+            rasm = base64.b64decode(str(d["rasm"]).split(",")[-1], validate=False)
+        except Exception:
+            raise Xato("Rasmni o'qib bo'lmadi. JPG yoki PNG yuboring")
+    r = maslahatchi.javob(uid, str(d.get("matn") or ""), rasm, til)
+    return r
+
+
+QULFSIZ = {"ai_ajrat": api_ai_ajrat, "ai_maslahat": api_ai_maslahat}  # uzoq AI chaqiruvi — bot siklini to'xtatmasin
 
 
 # =====================  Rasm proksi  =====================
@@ -914,6 +1004,14 @@ class Ishlovchi(BaseHTTPRequestHandler):
             if not b:
                 return self._json(404, {"xato": "rasm topilmadi"})
             return self._yubor(200, b, "image/jpeg", "private, max-age=86400")
+        if url.path.startswith("/rasmlar/"):  # ochiq rasmlar: mato namunalari va o'lchov qo'llanmasi
+            ildiz = os.path.dirname(os.path.abspath(__file__))
+            yol = os.path.normpath(os.path.join(ildiz, url.path.lstrip("/")))
+            ruxsat = [os.path.join(ildiz, "rasmlar", p) + os.sep for p in ("matolar", "olchov")]
+            if not any(yol.startswith(r) for r in ruxsat) or not os.path.isfile(yol):
+                return self._json(404, {"xato": "topilmadi"})
+            with open(yol, "rb") as f:
+                return self._yubor(200, f.read(), mimetypes.guess_type(yol)[0] or "image/jpeg", "public, max-age=86400")
         nom = "index.html" if url.path in ("/", "/index.html") else url.path.lstrip("/")
         yol = os.path.normpath(os.path.join(PAPKA, nom))
         if not yol.startswith(PAPKA) or not os.path.isfile(yol):

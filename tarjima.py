@@ -33,6 +33,11 @@ TIL_NOMI_AI = {"en": "English", "kaa": "Karakalpak (Latin script, e.g. á, ó, �
 LUGAT = {
     # --- mijoz menyusi
     "🤖 AI bilan buyurtma": {"kaa": "🤖 AI menen buyırtpa", "en": "🤖 Order with AI"},
+    "🤖 AI yordamchi": {"kaa": "🤖 AI járdemshi", "en": "🤖 AI assistant"},
+    "✂️ Buyurtma berish": {"kaa": "✂️ Buyırtpa beriw", "en": "✂️ Place an order"},
+    "🧵 Matolar": {"kaa": "🧵 Gezlemeler", "en": "🧵 Fabrics"},
+    "📐 O'lchamlar": {"kaa": "📐 Ólshemler", "en": "📐 Sizes"},
+    "🎓 Akademiya": {"kaa": "🎓 Akademiya", "en": "🎓 Academy"},
     "👗 Dizaynlar": {"kaa": "👗 Dizaynlar", "en": "👗 Designs"},
     "🛍 Do'kon": {"kaa": "🛍 Dúkan", "en": "🛍 Shop"},
     "🛒 Savatim": {"kaa": "🛒 Sebetim", "en": "🛒 My cart"},

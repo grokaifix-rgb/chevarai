@@ -22,6 +22,15 @@ o'lcham maslahati, hunarmand paneli (taklif, tayyor rasmi, portfolio, dam olish)
 paneli (to'lovlar chek rasmi bilan, buyurtmalar, do'kon, hunarmandlar, foydalanuvchilar,
 mahsulot/dizayn/dars qo'shish, zaxira).
 
+Pastki menyu: **🏠 Bosh · 🤖 AI yordamchi · 👗 Dizaynlar · 📦 Buyurtmalar · 👤 Profil**.
+Matolar, O'lchamlar, Hunarmandlar, Akademiya va Do'kon — Bosh sahifadan bir bosishda.
+Har sahifada o'ng pastda kichik robot — AI yordamchini tez ochish tugmasi.
+
+**🤖 AI yordamchi (3D robot)** — oq ipak, qizil, tilla va firuza rangli, boshida do'ppi.
+Kirganda qo'l silkitib salomlashadi, javob kutganda «o'ylaydi», javob berganda «gapiradi».
+Savol yozish, rasm biriktirish (📷) va «✂️ Shu bo'yicha buyurtma berish» bor. Javob kelmasa —
+tushunarli xabar va «🔄 Qayta urinish». Bot va ilovadagi AI bitta (suhbat konteksti umumiy).
+
 Qo'shimcha: ❤️ sevimlilar, 📏 saqlangan o'lchamlar (buyurtmada bir bosishda), 🪡 hunarmandlar
 katalogi (reyting, portfolio, sharhlar), 🔍 umumiy qidiruv, Telegram tungi rejimiga moslashadi.
 
@@ -62,13 +71,27 @@ Bot besh variantda ishlaydi: **o'zbek (lotin / кирилл)**, **qoraqalpoq (la
 Menyu:
 
 ```
-🤖 AI bilan buyurtma
+🤖 AI yordamchi     ✂️ Buyurtma berish
 👗 Dizaynlar        🛍 Do'kon
-🛒 Savatim          📦 Buyurtmalarim
-ℹ️ Yordam           🪡 Men hunarmandman
+🧵 Matolar          📐 O'lchamlar
+🪡 Hunarmandlar     🎓 Akademiya
+📦 Buyurtmalarim    🛒 Savatim
+ℹ️ Yordam           🌐 Til
 ```
+(Hunarmand bo'lish: /usta)
 
-### 🤖 AI bilan buyurtma
+### 🤖 AI yordamchi (maslahatchi) — `maslahatchi.py`
+Istalgan savolga javob beradi: fason, rang, mato (kiyim turi va faslga qarab), o'lcham, o'zini
+o'lchash, hunarlar, buyurtma jarayoni. Menyusiz yozilgan erkin matn ham shu yerga keladi
+(avval buyurtma boshlanib ketardi). Kiyim **rasmini** (izohi bilan) yuborsangiz — turi, rangi,
+uslubi va bezaklarini tasvirlaydi va ustaga tushunarli **buyurtma tavsifini** tuzadi; mato
+tarkibi va aniq o'lchamni rasmdan fakt sifatida aytmaydi. Har foydalanuvchi uchun oxirgi 12
+xabar eslab qolinadi («🧹 Yangi suhbat» — tozalash). Javob kutilayotganda «yozmoqda…»
+ko'rinadi; AI band bo'lsa — bilim bazasidan qisqa javob yoki tushunarli xabar + «🔄 Qayta
+urinish». Kalitlar logga yozilmaydi. Buyurtma paytida «?» bilan tugagan savol ham shu yerga
+boradi, buyurtma kartasi saqlanib qoladi.
+
+### ✂️ Buyurtma berish
 Mijoz yozadi: *«To'yga ko'k adras matodan zamonaviy ko'ylak kerak»*
 → bot yetishmagan narsani so'raydi → **buyurtma varaqasi** → o'lchamlar
 (bo'y, ko'krak, bel, son) → muddat → telefon → buyurtma hunarmandlarga tarqaladi.
@@ -109,19 +132,44 @@ To'lov: karta → chek rasmi → admin tasdiqlaydi → 🚚 yo'lga chiqdi → �
 
 ### 📚 Kataloglar
 - **🧵 Milliy matolar** — atlas, adras, beqasam, shoyi, baxmal, alacha, chit, qizil movut:
-  tarkibi, xususiyati, qaysi kiyimga mosligi, parvarishi. «Shu matodan buyurtma» — mato
-  kartaga oldindan yoziladi.
-- **📐 O'lchamlar** — ayollar (42–56), erkaklar (46–56), bolalar (bo'y 104–152) jadvallari va
-  «o'zimni qanday o'lchayman» yo'riqnomasi.
-- **🎓 Hunarmandchilik akademiyasi** — kashtachilik, zardo'zlik, ko'rpachado'zlik, tikuvchilik
-  video darslari. Admin: Kataloglar → «➕ Akademiyaga dars qo'shish» → hunar → nom → tavsif →
-  video fayl yoki havola. Dars yo'q bo'limda YouTube qidiruviga havola chiqadi.
+  naqsh namunasi rasmi (`rasmlar/matolar/`, illustratsiya deb belgilangan — har mato o'z
+  rasmi bilan), tarkibi, qalinligi, fasli, xususiyati, rang/naqsh variantlari, qaysi kiyimga
+  mosligi, parvarishi. «Shu matodan buyurtma» — mato kartaga oldindan yoziladi.
+  Rasmlarni qayta yaratish: `python3 vositalar/rasm_yarat.py`.
+- **📐 O'lchamlar** — ayollar (42–56), erkaklar (46–56), bolalar (bo'y 104–152) jadvallari (RU va
+  xalqaro) va **rasmli o'lchov qo'llanmasi**: ko'krak, bel, son, yelka kengligi, yeng va kiyim
+  uzunligi — har biri uchun lenta qayerdan o'tishi chizilgan rasm (kerak joyda old va yon
+  ko'rinish), sodda izoh. Botda bitta rasm (`rasmlar/olchov/qollanma.png`), ilovada har o'lchov
+  alohida, o'lchovlar sm da kiritilib profilga saqlanadi.
+- **🎓 Hunarmandchilik akademiyasi** — FAQAT mato va tikuvchilikka oid 9 yo'nalish:
+  Tikuvchilik, Milliy kiyim tikish, Kashtachilik, Zardo'zlik, Ko'rpachado'zlik, Do'ppido'zlik,
+  Quroqchilik, To'quvchilik, Mato bezash. Har birida: tanishtiruv, nimalar tayyorlanadi (ilovada
+  rasmlar bilan), asbob-materiallar, darslar boshlang'ich → o'rta → murakkab, har daraja uchun
+  YouTube to'liq videolar va Shorts havolasi, shu yo'nalishdagi Chevar AI hunarmandlari.
+  Naqqoshlik, gilamdo'zlik, misgarlik, kulolchilik, yog'och o'ymakorligi — kiritilmaydi (admin
+  ham qo'sha olmaydi). Admin (ilovada): yo'nalish qo'shish, nomini o'zgartirish, vaqtincha
+  yashirish, darajali video biriktirish. Botda: Kataloglar → «➕ Akademiyaga dars qo'shish» →
+  yo'nalish → daraja → nom → tavsif → video fayl yoki havola.
 
 ### O'lcham bo'yicha maslahat
 Buyurtmada o'lcham so'ralganda «🤖 O'lchamni maslahat bering» tugmasi bor: kim uchun (ayol,
-erkak, bola) → bo'y → vazn. Bot jadvaldan tavsiya va 2–3 variant beradi; mijoz tanlagani
-kartaga yoziladi (masalan «48 (L) ayollar», ko'krak/bel/son jadvaldan). Bu taxminiy —
-aniq o'lchamni usta primerkada tekshiradi.
+erkak, bola) → bo'y → vazn → ko'krak → bel → son (bilmasa «⏭ O'tkazib yuborish»).
+Bo'y **168, 1.68 yoki 1,68** ko'rinishida qabul qilinadi; bo'sh, harf yoki noto'g'ri qiymatga
+aniq xabar chiqadi. Bo'y+vazn — faqat taxminiy o'lcham; aylanalar berilsa, har biriga sig'adigan
+eng kichik o'lcham olinadi (RU va xalqaro jadval). O'lchovlar turli o'lchamga tushsa — eng kattasi
+tanlanadi va ustaga aniqlashtirish maslahat beriladi. Har doim eslatma: yakuniy o'lcham fason,
+mato va tikish usuliga bog'liq. Mijoz tanlagan variant kartaga yoziladi.
+
+### 🪡 Hunarmandlar
+Ro'yxat va profil: ism yoki ustaxona nomi, hudud, yo'nalish, portfolio, buyurtma turlari,
+taxminiy muddat, narx kelishuv shartlari, reyting va sharhlar (faqat yakunlangan buyurtmalardan).
+Tugmalar: «✂️ Shu ustaga buyurtma» (buyurtma avval shu ustaga «Mijoz aynan sizni tanladi»
+belgisi bilan boradi), «✉️ Savol yozish» (bot orqali, telefon raqam ko'rinmaydi), portfolio.
+Hunarmand bu maydonlarni ro'yxatdan o'tishda yoki «Profilim → tahrirlash»da to'ldiradi.
+
+### Taklif va to'lov sharti
+Taklifda mijoz tasdiqlashdan **oldin** ko'radi: narx, muddat, to'lov sharti (masalan 50%
+oldindan — summasi bilan, qolgani tayyor bo'lganda) va ustaning narx kelishuv shartlari.
 
 ### Buyurtma holatlari
 📝 Qoralama → ⏳ Tasdiqlash kutilmoqda → 📤 Hunarmandga yuborildi → 👀 Hunarmand ko'rib
